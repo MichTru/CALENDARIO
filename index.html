@@ -242,7 +242,7 @@ h2.display{font-size:34px}
 .slot span{max-width:76px;padding:2px 7px;border-radius:7px;background:rgba(0,0,0,.6);font-size:10.5px;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slot.over .tok{transform:scale(1.15);box-shadow:0 0 0 3px var(--gold)}
 .ghost{position:fixed;z-index:200;pointer-events:none;transform:translate(-50%,-50%) scale(1.15)}
-.vrow{display:grid;grid-template-columns:30px 1fr auto 34px;gap:10px;align-items:center;padding:8px 10px;border-radius:16px;background:var(--glass2);border:1px solid var(--edge);margin-bottom:6px}
+.vrow{display:grid;grid-template-columns:30px 1fr auto 34px 34px;gap:10px;align-items:center;padding:8px 10px;border-radius:16px;background:var(--glass2);border:1px solid var(--edge);margin-bottom:6px}
 .vrow.off{opacity:.55}
 .vrow.staff{background:linear-gradient(90deg,rgba(217,173,85,.12),var(--glass2));border-color:rgba(217,173,85,.3)}
 .vrow .n.ic2{font-size:18px;font-family:Inter}
@@ -280,6 +280,7 @@ details.more[open] summary::after{content:" −"}
 .step button{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.08);border:1px solid var(--edge);font-size:18px;font-weight:800}
 .step output{min-width:40px;text-align:center;font-family:Anton,sans-serif;font-size:22px}
 .vgood{color:var(--green)}.vok{color:var(--gold)}.vbad{color:#ff5a6b}
+.svb{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-family:Anton,sans-serif;font-size:13px;letter-spacing:.5px;color:var(--muted);border:1px solid var(--edge);transition:.2s}.svb.on{background:#f4f1ea;color:#111;border-color:#f4f1ea}.step output.vsv{color:var(--muted)}
 .mvp{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:17px;filter:grayscale(1) opacity(.4);transition:.2s}
 .mvp.on{filter:none;background:rgba(217,173,85,.18)}
 .vsub{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:14px 4px 8px}
@@ -1145,8 +1146,10 @@ function openPicker(slot){
 
 /* ================= STUDIO: PAGELLE ================= */
 const votesOf=m=>store.json(m.id+":vot",{v:{},mvp:null});
-const fmtV=v=>v==null?"SV":(v%1?String(v).replace(".",","):String(v));
-const vcls=v=>v>=7?"vgood":v>=6?"vok":"vbad";
+const isSV=v=>v==="sv";
+const fmtV=v=>v==null||isSV(v)?"SV":(v%1?String(v).replace(".",","):String(v));
+const vcls=v=>isSV(v)?"vsv":v>=7?"vgood":v>=6?"vok":"vbad";
+const vNum=v=>isSV(v)||v==null?-1:+v;
 function votedList(m,v){
  const xi=xiOf(m),order=[...xi.p.filter(Boolean),...xi.sub,...SQUAD.map(p=>p[0]).filter(n=>!xi.p.includes(n)&&!xi.sub.includes(n))];
  return order.filter(n=>v.v[n]!=null).map(n=>[n,v.v[n]]);
@@ -1156,8 +1159,8 @@ function renderVotes(){
  const v=votesOf(stM),xi=xiOf(stM),inXI=xi.p.filter(Boolean);
  const row=n=>{const val=v.v[n];return `<div class="vrow${val==null?" off":""}" data-n="${n}">
   <div class="n">${n}</div><div><b>${PL[n].name}</b><small>${RUOLO[PL[n].r]}</small></div>
-  ${votoHTML(n,val)}<button class="mvp${v.mvp==n?" on":""}" aria-label="Migliore in campo">⭐</button></div>`};
- const staff=(id,ico,name,sub)=>`<div class="vrow staff${v[id]==null?" off":""}" data-n="${id}"><div class="n ic2">${ico}</div><div><b>${name}</b><small>${sub}</small></div>${votoHTML(id,v[id])}<span></span></div>`;
+  ${votoHTML(n,val)}<button class="svb${isSV(val)?" on":""}" aria-label="Senza voto">SV</button><button class="mvp${v.mvp==n?" on":""}" aria-label="Migliore in campo">⭐</button></div>`};
+ const staff=(id,ico,name,sub)=>`<div class="vrow staff${v[id]==null?" off":""}" data-n="${id}"><div class="n ic2">${ico}</div><div><b>${name}</b><small>${sub}</small></div>${votoHTML(id,v[id])}<button class="svb${isSV(v[id])?" on":""}" aria-label="Senza voto">SV</button><span></span></div>`;
  const others=SQUAD.map(p=>p[0]).filter(n=>!inXI.includes(n)&&!xi.sub.includes(n));
  const staffH=`<div class="vsub">Allenatore e squadra</div>${staff("coach","🧠",COACH,"Allenatore")}${staff("team","🔴","Squadra","Voto collettivo")}`;
  const wasOpen=$("votes").querySelector("details.more")?.open;
@@ -1169,8 +1172,9 @@ $("votes").addEventListener("click",e=>{
  const r=e.target.closest(".vrow");if(!r)return;const id=r.dataset.n,v=votesOf(stM),staff=id==="coach"||id==="team",n=+id;
  const st=e.target.closest("[data-d]");
  const get=()=>staff?v[id]:v.v[n],set=x=>{if(staff){if(x==null)delete v[id];else v[id]=x}else{if(x==null)delete v.v[n];else v.v[n]=x}};
- if(st){const d=+st.dataset.d;let val=get();set(val==null?6:Math.min(10,Math.max(3,val+d)))}
- else if(!staff&&e.target.closest(".mvp")){v.mvp=v.mvp==n?null:n;if(v.mvp&&v.v[n]==null)v.v[n]=7}
+ if(st){const d=+st.dataset.d;let val=get();set(val==null||isSV(val)?6:Math.min(10,Math.max(3,val+d)))}
+ else if(e.target.closest(".svb")){set(isSV(get())?null:"sv");if(!staff&&v.mvp==n&&isSV(get()))v.mvp=null}
+ else if(!staff&&e.target.closest(".mvp")){v.mvp=v.mvp==n?null:n;if(v.mvp&&(v.v[n]==null||isSV(v.v[n])))v.v[n]=7}
  else if(e.target.closest("output")){set(null);if(!staff&&v.mvp==n)v.mvp=null}
  else return;
  store.set(stM.id+":vot",Object.keys(v.v).length||v.mvp||v.coach!=null||v.team!=null?v:null);renderVotes();renderTF();
@@ -1251,7 +1255,7 @@ const tfKey=m=>m.id+":tf";
 const tfOf=m=>{const x=store.json(tfKey(m),{})||{};const one=a=>(a||[]).filter(n=>PL[n]).slice(0,1);return {top:one(x.top),flop:one(x.flop)}};
 function tfCands(){
  const v=votesOf(stM),xi=xiOf(stM);
- const main=votedList(stM,v).sort((a,b)=>b[1]-a[1]).map(([n,val])=>({n,val,mvp:v.mvp==n}));
+ const main=votedList(stM,v).sort((a,b)=>vNum(b[1])-vNum(a[1])).map(([n,val])=>({n,val,mvp:v.mvp==n}));
  [...xi.p.filter(Boolean),...xi.sub].forEach(n=>{if(v.v[n]==null)main.push({n,val:null})});
  const ids=main.map(x=>x.n);return {main,rest:SQUAD.map(p=>p[0]).filter(n=>!ids.includes(n)).map(n=>({n,val:null}))};
 }
@@ -2156,7 +2160,7 @@ const G={
   const r=res(m);c.textAlign="left";c.fillStyle="#f4f1ea";c.font="64px Anton";c.fillText(r?resLine(m).toUpperCase():titolo(m).toUpperCase(),70,320);
   const SEP=56,top=360,rows=tit.length+sos.length+staff.length;
   const rowH=Math.min(54,(1215-top-(sos.length&&tit.length?SEP:0)-(staff.length?SEP:0))/Math.max(1,rows));
-  const vcol=val=>val>=7?"#3ddc84":val>=6?"#d9ad55":"#ff4d5e";
+  const vcol=val=>isSV(val)?"#8b8781":val>=7?"#3ddc84":val>=6?"#d9ad55":"#ff4d5e";
   const sep=(y,lab,col)=>{c.fillStyle=col;c.globalAlpha=.4;c.fillRect(70,y+10,940,2);c.globalAlpha=1;
    c.textBaseline="middle";c.textAlign="left";c.font="800 22px Inter";c.fillStyle=col;c.fillText(lab,70,y+36)};
   let y=top;
@@ -2245,7 +2249,7 @@ const G={
   c.fillStyle="#f4f1ea";c.fillText(nmT,540,1110);
   const bits=[];
   if(g.tipo==="Gol"||g.tipo==="Assist"){if(d.mins.length)bits.push(d.mins.join(" "));if(g.tipo==="Assist"&&d.per.length)bits.push("PER "+d.per.join(", ").toUpperCase())}
-  if(g.tipo==="MVP"&&d.voto!=null)bits.push("VOTO "+String(d.voto).replace(".",","));
+  if(g.tipo==="MVP"&&d.voto!=null&&!isSV(d.voto))bits.push("VOTO "+String(d.voto).replace(".",","));
   if(g.txt)bits.push(g.txt.toUpperCase());
   if(d.score&&(g.tipo!=="Traguardo"))bits.push(`${nm(casa(m)).toUpperCase()} ${d.score[0]}-${d.score[1]} ${nm(ospite(m)).toUpperCase()}`);
   else if(g.tipo!=="Traguardo")bits.push(titolo(m).toUpperCase());
