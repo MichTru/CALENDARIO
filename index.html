@@ -393,6 +393,7 @@ body.menu-on{overflow:hidden}
 .rrow b{display:block;font-size:15px;font-weight:800}
 .rrow small{font-size:12px;color:var(--muted);font-weight:600}
 .crop{width:min(280px,72vw);aspect-ratio:1;margin:4px auto 14px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px var(--red),0 20px 40px rgba(0,0,0,.5);touch-action:none}
+.crop.cutout{border-radius:14px;background:#222}
 .crop canvas{width:100%;height:100%;display:block;cursor:grab}
 .zoom{width:100%;margin:0 0 14px;accent-color:var(--red)}
 
@@ -1879,13 +1880,14 @@ $("fotoIn").addEventListener("change",()=>{
 });
 function cropFoto(n,img,url){
  const S=560;let z=1,ox=0,oy=0;
- const base=Math.max(S/img.naturalWidth,S/img.naturalHeight);
+ const transparent=Boolean(portraitBounds(img));
+ const base=(transparent?Math.min:Math.max)(S/img.naturalWidth,S/img.naturalHeight);
  const lim=()=>{const s=base*z,mx=Math.max(0,(img.naturalWidth*s-S)/2),my=Math.max(0,(img.naturalHeight*s-S)/2);ox=Math.max(-mx,Math.min(mx,ox));oy=Math.max(-my,Math.min(my,oy))};
  oy=Math.max(0,(img.naturalHeight*base-S)/2)*.7;lim();
  $("sheetBody").onclick=null;
- $("sheetBody").innerHTML=`<h3>${PL[n].name}</h3><div class="crop"><canvas id="cropC" width="${S}" height="${S}"></canvas></div><input class="zoom" id="cropZ" type="range" min="1" max="3" step="0.01" value="1" aria-label="Zoom"><div class="row2"><button class="btn" id="cropX">Annulla</button><button class="btn white" id="cropOK">Salva</button></div>`;
+ $("sheetBody").innerHTML=`<h3>${PL[n].name}</h3><div class="crop${transparent?" cutout":""}"><canvas id="cropC" width="${S}" height="${S}"></canvas></div><input class="zoom" id="cropZ" type="range" min="1" max="3" step="0.01" value="1" aria-label="Zoom"><div class="row2"><button class="btn" id="cropX">Annulla</button><button class="btn white" id="cropOK">Salva</button></div>`;
  const cv=$("cropC"),c=cv.getContext("2d");
- const paint=(ctx,size)=>{const k=size/S,s=base*z*k,w=img.naturalWidth*s,h=img.naturalHeight*s;ctx.fillStyle="#111";ctx.fillRect(0,0,size,size);ctx.drawImage(img,size/2-w/2+ox*k,size/2-h/2+oy*k,w,h)};
+ const paint=(ctx,size)=>{const k=size/S,s=base*z*k,w=img.naturalWidth*s,h=img.naturalHeight*s;ctx.clearRect(0,0,size,size);if(!transparent){ctx.fillStyle="#111";ctx.fillRect(0,0,size,size)}ctx.drawImage(img,size/2-w/2+ox*k,size/2-h/2+oy*k,w,h)};
  const draw=()=>{lim();paint(c,S)};draw();
  let d=null;
  cv.onpointerdown=e=>{d={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
@@ -1895,7 +1897,14 @@ function cropFoto(n,img,url){
  $("cropX").onclick=()=>{closeSheet();URL.revokeObjectURL(url)};
  $("cropOK").onclick=async()=>{
   if(!sb||!PIN){toast("Serve la connessione");return}
-  let data="";for(const [sz,q] of [[720,.84],[640,.78],[520,.74],[400,.72]]){const out=document.createElement("canvas");out.width=out.height=sz;paint(out.getContext("2d"),sz);data=out.toDataURL("image/jpeg",q);if(data.length<390000)break}
+  let data="";
+  for(const [sz,q] of [[960,.88],[800,.84],[640,.80],[520,.74],[400,.72],[320,.70],[240,.68]]){
+   const out=document.createElement("canvas");out.width=out.height=sz;
+   paint(out.getContext("2d"),sz);
+   data=out.toDataURL(transparent?"image/webp":"image/jpeg",q);
+   if(data.length<390000)break;
+  }
+  if(data.length>=390000){toast("Foto troppo grande");return}
   $("cropOK").disabled=true;
   const {error}=await sb.rpc("tdd_foto_set",{p_pin:PIN,p_n:n,p_data:data});
   $("cropOK").disabled=false;
@@ -2157,9 +2166,10 @@ function footer(c,m){
 }
 /* Ricava l'ingombro del soggetto quando il file ha un fondo trasparente. */
 function portraitBounds(img){
- const sample=document.createElement("canvas"),ratio=120/Math.max(img.naturalWidth,img.naturalHeight);
- sample.width=Math.max(1,Math.round(img.naturalWidth*ratio));
- sample.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+ const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+ const sample=document.createElement("canvas"),ratio=120/Math.max(w,h);
+ sample.width=Math.max(1,Math.round(w*ratio));
+ sample.height=Math.max(1,Math.round(h*ratio));
  const x=sample.getContext("2d",{willReadFrequently:true});
  x.drawImage(img,0,0,sample.width,sample.height);
  const {data}=x.getImageData(0,0,sample.width,sample.height);
@@ -2169,19 +2179,66 @@ function portraitBounds(img){
   if(alpha<16)clear++;
   if(alpha>24){l=Math.min(l,i);t=Math.min(t,y);r=Math.max(r,i);b=Math.max(b,y)}
  }
- if(r<0||clear<sample.width*sample.height*.05)return null;
- const sx=img.naturalWidth/sample.width,sy=img.naturalHeight/sample.height;
+ if(r<0||clear===0)return null;
+ const sx=w/sample.width,sy=h/sample.height;
  return {x:l*sx,y:t*sy,w:(r-l+1)*sx,h:(b-t+1)*sy};
+}
+const CUTOUT_CACHE=new WeakMap();
+function playerCutout(img){
+ if(CUTOUT_CACHE.has(img))return CUTOUT_CACHE.get(img);
+ const direct=portraitBounds(img);
+ let result=direct?{img,bounds:direct}:null;
+ // Le prime versioni appiattivano i PNG sul colore #111 della Rosa.
+ if(!result&&typeof img.src==="string"&&img.src.startsWith("data:image/jpeg")&&img.naturalWidth===img.naturalHeight){
+  const copy=document.createElement("canvas");copy.width=copy.height=img.naturalWidth;
+  const x=copy.getContext("2d",{willReadFrequently:true}),w=copy.width;
+  x.drawImage(img,0,0);
+  const pixels=x.getImageData(0,0,w,w),data=pixels.data;
+  const flat=i=>Math.abs(data[i*4]-17)<=7&&Math.abs(data[i*4+1]-17)<=7&&Math.abs(data[i*4+2]-17)<=7;
+  const corners=[0,w-1,w*(w-1),w*w-1];
+  if(corners.filter(flat).length>=3){
+   const border=new Uint32Array(w*w),seen=new Uint8Array(w*w);
+   let count=0;
+   const add=i=>{if(!seen[i]&&flat(i)){seen[i]=1;border[count++]=i}};
+   for(let i=0;i<w;i++){add(i);add(w*(w-1)+i);add(i*w);add(i*w+w-1)}
+   for(let j=0;j<count;j++){
+    const i=border[j],col=i%w;
+    data[i*4+3]=0;
+    if(col>0)add(i-1);if(col<w-1)add(i+1);
+    if(i>=w)add(i-w);if(i<w*(w-1))add(i+w);
+   }
+   if(count>w*w*.06&&count<w*w*.85){
+    x.putImageData(pixels,0,0);
+    const bounds=portraitBounds(copy);
+    if(bounds)result={img:copy,bounds};
+   }
+  }
+ }
+ CUTOUT_CACHE.set(img,result);
+ return result;
+}
+function drawCutout(c,{img,bounds},x,y,w,h){
+ const k=Math.min(w/bounds.w,h/bounds.h);
+ const dw=(img.naturalWidth||img.width)*k,dh=(img.naturalHeight||img.height)*k;
+ c.drawImage(img,x+(w-bounds.w*k)/2-bounds.x*k,y-bounds.y*k,dw,dh);
+ return y+bounds.h*k;
 }
 async function playerPoster(c,n,img){
  const W=c.canvas.width,H=c.canvas.height,city=await loadImg(MILANO_ART);
  c.fillStyle="#070707";c.fillRect(0,0,W,H);
- milanoCrop(c,city,0,0,W,H-250,.60,.84);
+ milanoCrop(c,city,0,0,W,H,.60,.84);
  if(img?.complete&&img.naturalWidth){
-  const bounds=portraitBounds(img),top=110;
-  if(bounds){
-   const k=Math.min(W*1.17/bounds.w,(H-320)/bounds.h);
-   c.drawImage(img,(W-bounds.w*k)/2-bounds.x*k,top-bounds.y*k,img.naturalWidth*k,img.naturalHeight*k);
+  const cutout=playerCutout(img);
+  if(cutout){
+   const top=H>1350?145:90;
+   const portrait=document.createElement("canvas");portrait.width=W;portrait.height=H;
+   const p=portrait.getContext("2d");
+   const cutoutEnd=drawCutout(p,cutout,-W*.15,top,W*1.30,H-top-150);
+   p.globalCompositeOperation="destination-in";
+   const edge=p.createLinearGradient(0,cutoutEnd-180,0,cutoutEnd);
+   edge.addColorStop(0,"#000");edge.addColorStop(1,"transparent");
+   p.fillStyle=edge;p.fillRect(0,0,W,H);
+   c.drawImage(portrait,0,0);
   }else{
    const layer=document.createElement("canvas");layer.width=W;layer.height=H-345;
    const x=layer.getContext("2d");
@@ -2194,6 +2251,9 @@ async function playerPoster(c,n,img){
    const upper=x.createLinearGradient(0,0,0,125);
    upper.addColorStop(0,"transparent");upper.addColorStop(1,"#000");
    x.fillStyle=upper;x.fillRect(0,0,W,layer.height);
+   const lower=x.createLinearGradient(0,layer.height-200,0,layer.height);
+   lower.addColorStop(0,"#000");lower.addColorStop(1,"transparent");
+   x.fillStyle=lower;x.fillRect(0,0,W,layer.height);
    c.drawImage(layer,0,65);
   }
  }else cshirt(c,isGK(n)?"GK":"MILAN",540,(H-280)*.50,680,n);
@@ -2497,15 +2557,26 @@ const G={
   c.fillText(context,W-pad,header-50,430);
   c.textAlign="left";
 
+  const cutout=ph&&playerCutout(ph);
   const railW=ph?326:inner;
   const railH=heroEnd-header;
-  c.fillStyle="#151313";c.fillRect(pad,header,railW,railH);
-  milanoCrop(c,photo,pad,header,railW,railH,.87,.82);
+  const artworkW=cutout?inner:railW;
+  c.fillStyle="#151313";c.fillRect(pad,header,artworkW,railH);
+  milanoCrop(c,photo,pad,header,artworkW,railH,.87,.82);
   const ink=c.createLinearGradient(0,header,0,heroEnd);
   ink.addColorStop(0,"rgba(9,9,9,.30)");ink.addColorStop(.37,"rgba(9,9,9,.91)");
   ink.addColorStop(.64,"rgba(9,9,9,.92)");ink.addColorStop(1,"rgba(9,9,9,.23)");
-  c.fillStyle=ink;c.fillRect(pad,header,railW,railH);
-  if(ph){
+  if(cutout){
+   const inkSide=c.createLinearGradient(pad,0,pad+railW+148,0);
+   inkSide.addColorStop(0,"rgba(9,9,9,.89)");inkSide.addColorStop(.64,"rgba(9,9,9,.70)");inkSide.addColorStop(1,"transparent");
+   c.fillStyle=inkSide;c.fillRect(pad,header,artworkW,railH);
+   c.save();c.beginPath();c.rect(pad,header,inner,railH);c.clip();
+   drawCutout(c,cutout,pad+railW-45,header+28,inner-railW+45,railH-28);
+   c.restore();
+  }else{
+   c.fillStyle=ink;c.fillRect(pad,header,railW,railH);
+  }
+  if(ph&&!cutout){
    const x=pad+railW,y=header,w=inner-railW,h=heroEnd-header;
    const iw=ph.naturalWidth||ph.width,ih=ph.naturalHeight||ph.height;
    const scale=Math.max(w/iw,h/ih);
