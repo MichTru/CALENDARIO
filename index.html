@@ -1682,9 +1682,8 @@ function pollForm(){
 const liveMatch=()=>{const t=Date.now();return M.find(m=>t>=m.k-15*60000&&t<=+m.k+150*60000)};
 async function badgeFoot(c,right){
  const offset=c.canvas.height-1350;
- const badge=await loadImg("assets/tana-badge.png");
  c.fillStyle="rgba(244,241,234,.14)";c.fillRect(75,1205+offset,930,2);
- c.drawImage(badge,75,1220+offset,104,104);
+ await tanaEmblem(c,75,1220+offset,104);
  c.textAlign="left";c.textBaseline="alphabetic";c.fillStyle="#f4f1ea";c.font="40px Anton";c.fillText("TANA DEL",198,1262+offset);c.fillStyle="#d0021b";c.fillText("DIAVOLO",198,1306+offset);
  if(right){c.textAlign="right";c.fillStyle="#8b8781";c.font="700 26px Inter";c.fillText(right,1005,1282+offset)}
 }
@@ -2087,37 +2086,51 @@ function cshirt(c,team,x,y,size,label){
   c.lineWidth=4;c.strokeStyle=light?"rgba(255,255,255,.6)":"rgba(0,0,0,.55)";c.strokeText(txt,50,txt.length>2?66:70);c.fillStyle=light?"#111":"#fff";c.fillText(txt,50,txt.length>2?66:70)}
  c.restore();
 }
+const MILANO_ART="assets/milano.jpg";
+function milanoCrop(c,photo,x,y,w,h,alpha,focus=.72){
+ const iw=photo.naturalWidth||photo.width,ih=photo.naturalHeight||photo.height;
+ // Esclude il medaglione incorporato nel poster prima di applicare il marchio.
+ const sy=Math.round(ih*.115),sh=ih-sy,k=Math.max(w/iw,h/sh);
+ const dw=w/k,dh=h/k;
+ c.save();c.globalAlpha=alpha;
+ c.drawImage(photo,(iw-dw)*.56,sy+(sh-dh)*focus,dw,dh,x,y,w,h);
+ c.restore();
+}
+async function tanaEmblem(c,x,y,size){
+ const [ring,trident]=await Promise.all([loadImg("assets/ring.png"),loadImg("assets/trident.png")]);
+ c.drawImage(ring,x,y,size,size);
+ const w=size*.32,h=size*.49;
+ c.drawImage(trident,x+(size-w)/2,y+(size-h)/2,w,h);
+}
 async function bgTana(c){
- const W=1080,H=1350,photo=await loadImg("assets/milano.jpg");
- c.fillStyle="#070707";c.fillRect(0,0,W,H);
- const s=Math.max(W/photo.width,H/photo.height);c.globalAlpha=.32;c.drawImage(photo,(W-photo.width*s)/2,(H-photo.height*s)/2,photo.width*s,photo.height*s);c.globalAlpha=1;
- const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,"rgba(7,7,7,.55)");g.addColorStop(.45,"rgba(7,7,7,.8)");g.addColorStop(1,"#070707");c.fillStyle=g;c.fillRect(0,0,W,H);
- let r=c.createRadialGradient(W,0,0,W,0,760);r.addColorStop(0,"rgba(225,6,0,.34)");r.addColorStop(1,"rgba(225,6,0,0)");c.fillStyle=r;c.fillRect(0,0,W,H);
- r=c.createRadialGradient(0,H,0,0,H,620);r.addColorStop(0,"rgba(225,6,0,.2)");r.addColorStop(1,"rgba(225,6,0,0)");c.fillStyle=r;c.fillRect(0,0,W,H);
- c.save();c.globalAlpha=.06;c.fillStyle=c.createPattern(grain(),"repeat");c.fillRect(0,0,W,H);c.restore();
+ const W=c.canvas.width,H=c.canvas.height,photo=await loadImg(MILANO_ART);
+ c.fillStyle="#090909";c.fillRect(0,0,W,H);
+ milanoCrop(c,photo,0,0,W,H,.62);
+ const shade=c.createLinearGradient(0,0,W,H*.76);
+ shade.addColorStop(0,"rgba(9,9,9,.84)");
+ shade.addColorStop(.52,"rgba(9,9,9,.76)");
+ shade.addColorStop(1,"rgba(9,9,9,.40)");
+ c.fillStyle=shade;c.fillRect(0,0,W,H);
 }
 /* Il Duomo resta nella fascia di transizione, prima della sfumatura nera. */
 async function duomoBand(c,y){
- const W=c.canvas.width,h=440,ph=await loadImg("assets/milano.jpg");
+ const W=c.canvas.width,h=440,ph=await loadImg(MILANO_ART);
  const o=document.createElement("canvas");o.width=W;o.height=h;
  const x=o.getContext("2d");
- coverImg(x,ph,0,0,W,h,.65);
+ milanoCrop(x,ph,0,0,W,h,1,.75);
  x.globalCompositeOperation="destination-in";
  const g=x.createLinearGradient(0,0,0,h);
  g.addColorStop(0,"transparent");g.addColorStop(.42,"#000");g.addColorStop(1,"transparent");
  x.fillStyle=g;x.fillRect(0,0,W,h);
  c.save();c.globalAlpha=.30;c.drawImage(o,0,y);c.restore();
 }
-let GRAIN=null;
-function grain(){if(GRAIN)return GRAIN;const g=document.createElement("canvas");g.width=g.height=160;const x=g.getContext("2d"),d=x.createImageData(160,160);
- for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255|0;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0);return GRAIN=g}
 /* parola su fascia rossa: usa le misure reali del font */
 function hiBlock(c,t,x,y,opt={}){
  const m=c.measureText(t),asc=m.actualBoundingBoxAscent||parseInt(c.font)*.75,desc=m.actualBoundingBoxDescent||0,w=m.width,al=c.textAlign;
  const px=opt.pad??Math.max(12,asc*.22),py=Math.max(8,asc*.16),sk=asc*.12;
  let x0=al==="center"?x-w/2:al==="right"?x-w:x;
  c.save();c.beginPath();c.moveTo(x0-px+sk,y-asc-py);c.lineTo(x0+w+px+sk,y-asc-py);c.lineTo(x0+w+px-sk,y+desc+py);c.lineTo(x0-px-sk,y+desc+py);c.closePath();
- c.fillStyle=opt.bg||"#e10600";c.shadowColor="rgba(225,6,0,.45)";c.shadowBlur=opt.glow??30;c.fill();c.restore();
+ c.fillStyle=opt.bg||"#e10600";c.shadowColor="rgba(225,6,0,.45)";c.shadowBlur=opt.glow??12;c.fill();c.restore();
  c.fillStyle=opt.col||"#ffffff";c.fillText(t,x,y);
  return w;
 }
@@ -2130,13 +2143,13 @@ function hiTitle(c,a,b,x,y,f,align){
  hiBlock(c,b,x0,y);c.textAlign=align||"left";
 }
 async function frame(c,label){
- const W=1080,H=1350,badge=await loadImg("assets/tana-badge.png");
  await bgTana(c);
- c.save();c.shadowColor="rgba(0,0,0,.6)";c.shadowBlur=26;c.drawImage(badge,W-218,36,150,150);c.restore();
- c.textAlign="left";c.textBaseline="alphabetic";c.font="58px Anton";hiBlock(c,String(label).toUpperCase(),84,128,{glow:24});
- c.font="800 22px Inter";c.fillStyle="rgba(244,241,234,.72)";c.letterSpacing="6px";c.fillText("TANA DEL DIAVOLO",72,196);c.letterSpacing="0px";
- const lg=c.createLinearGradient(70,0,W-70,0);lg.addColorStop(0,"#e10600");lg.addColorStop(1,"rgba(225,6,0,0)");c.fillStyle=lg;c.fillRect(70,226,W-140,5);
-
+ await tanaEmblem(c,74,55,94);
+ c.textAlign="left";c.textBaseline="alphabetic";
+ c.fillStyle="#f4f1ea";c.font="51px Anton";c.fillText(String(label).toUpperCase(),194,112,810);
+ c.font="800 22px Inter";c.fillStyle="#d9ad55";c.fillText("TANA DEL DIAVOLO",196,149,800);
+ c.fillStyle="rgba(244,241,234,.24)";c.fillRect(74,204,932,2);
+ c.fillStyle="#c20c16";c.fillRect(74,204,104,4);
 }
 function footer(c,m){
  c.textAlign="center";c.fillStyle="#8b8781";c.font="700 30px Inter";
@@ -2161,9 +2174,9 @@ function portraitBounds(img){
  return {x:l*sx,y:t*sy,w:(r-l+1)*sx,h:(b-t+1)*sy};
 }
 async function playerPoster(c,n,img){
- const W=c.canvas.width,H=c.canvas.height,city=await loadImg("assets/milano.jpg");
+ const W=c.canvas.width,H=c.canvas.height,city=await loadImg(MILANO_ART);
  c.fillStyle="#070707";c.fillRect(0,0,W,H);
- c.save();c.globalAlpha=.58;coverImg(c,city,0,0,W,H-250,.63);c.restore();
+ milanoCrop(c,city,0,0,W,H-250,.60,.84);
  if(img?.complete&&img.naturalWidth){
   const bounds=portraitBounds(img),top=110;
   if(bounds){
@@ -2436,12 +2449,9 @@ const G={
   await badgeFoot(c,o.right!=null?o.right:o.motm?"":quando(now).split(" · ")[0].toUpperCase());
  },
  async sondaggio(c,q){
-  const W=1080,H=1920,[photo,badge]=await Promise.all([loadImg("assets/milano.jpg"),loadImg("assets/tana-badge.png")]);
-  c.fillStyle="#070707";c.fillRect(0,0,W,H);
-  const s=Math.max(W/photo.width,H/photo.height);c.globalAlpha=.3;c.drawImage(photo,(W-photo.width*s)/2,(H-photo.height*s)/2,photo.width*s,photo.height*s);c.globalAlpha=1;
-  let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,"rgba(7,7,7,.6)");g.addColorStop(.5,"rgba(7,7,7,.82)");g.addColorStop(1,"#070707");c.fillStyle=g;c.fillRect(0,0,W,H);
-  c.drawImage(badge,70,150,120,120);
-  c.textAlign="left";c.textBaseline="alphabetic";c.fillStyle="#f4f1ea";c.font="52px Anton";c.fillText("TANA DEL",214,205);c.fillStyle="#d0021b";c.fillText("DIAVOLO",214,259);
+  await bgTana(c);
+  await tanaEmblem(c,70,150,108);
+  c.textAlign="left";c.textBaseline="alphabetic";c.fillStyle="#f4f1ea";c.font="52px Anton";c.fillText("TANA DEL",206,197);c.fillStyle="#d0021b";c.fillText("DIAVOLO",206,251);
   c.textAlign="center";let fs=96,lines;
   for(;fs>=56;fs-=4){c.font=`${fs}px Anton`;lines=wrapLines(c,(q.q||"").toUpperCase(),940);if(lines.length<=3)break}
   c.fillStyle="#f4f1ea";lines.forEach((l,i)=>c.fillText(l,540,400+fs+i*fs*1.08));
@@ -2465,7 +2475,7 @@ const G={
   const W=c.canvas.width,H=c.canvas.height,pad=64,inner=W-pad*2;
   const speaker=dicSpeaker(d.chi),player=dicPl(d.chi),ri=player&&FOTO_IMG[player[0]];
   const ph=d.img||(speaker&&await loadImg(speaker.photo).catch(()=>null))||(ri&&ri.complete&&ri.naturalWidth?ri:null);
-  const badge=await loadImg("assets/tana-badge.png");
+  const photo=await loadImg(MILANO_ART);
   const name=(speaker?.name||d.chi).toUpperCase();
   const role=speaker?.role.toUpperCase();
   const context=(d.ctx||"Dichiarazioni").toUpperCase();
@@ -2481,14 +2491,20 @@ const G={
   const heroEnd=ph?footer-quoteH-112:header+248;
   c.fillStyle="#101011";c.fillRect(0,0,W,H);
   c.textAlign="left";c.textBaseline="alphabetic";
-  c.drawImage(badge,pad,header-91,60,60);
+  await tanaEmblem(c,pad,header-91,60);
   c.fillStyle="#f5f2ee";c.font="36px Anton";c.fillText("TANA DEL DIAVOLO",pad+76,header-50);
   c.textAlign="right";c.font="800 24px Inter";c.fillStyle="#f5f2ee";
   c.fillText(context,W-pad,header-50,430);
   c.textAlign="left";
 
   const railW=ph?326:inner;
-  c.fillStyle="#201417";c.fillRect(pad,header,railW,heroEnd-header);
+  const railH=heroEnd-header;
+  c.fillStyle="#151313";c.fillRect(pad,header,railW,railH);
+  milanoCrop(c,photo,pad,header,railW,railH,.87,.82);
+  const ink=c.createLinearGradient(0,header,0,heroEnd);
+  ink.addColorStop(0,"rgba(9,9,9,.30)");ink.addColorStop(.37,"rgba(9,9,9,.91)");
+  ink.addColorStop(.64,"rgba(9,9,9,.92)");ink.addColorStop(1,"rgba(9,9,9,.23)");
+  c.fillStyle=ink;c.fillRect(pad,header,railW,railH);
   if(ph){
    const x=pad+railW,y=header,w=inner-railW,h=heroEnd-header;
    const iw=ph.naturalWidth||ph.width,ih=ph.naturalHeight||ph.height;
@@ -2509,7 +2525,7 @@ const G={
   c.fillStyle="#f5f2ee";
   nameLines.forEach((line,i)=>c.fillText(line,tx,y+i*nameH,tw));
   if(role){
-   c.font="800 21px Inter";c.fillStyle="#ff8d8d";
+   c.font="800 21px Inter";c.fillStyle="#e1be7a";
    c.fillText(role,tx,y+(nameLines.length-1)*nameH+roleH,tw);
   }
 
@@ -2558,9 +2574,7 @@ const drawXI=(c,m,t1,t2,prob)=>G.drawXI_(c,m,t1,t2,prob);
 let lastBlob=null,lastName="";
 async function storyOf(src){
  const cv=document.createElement("canvas");cv.width=1080;cv.height=1920;const c=cv.getContext("2d");
- const bg=await loadImg("assets/smoke.jpg");
- c.fillStyle="#070707";c.fillRect(0,0,1080,1920);
- const k=Math.max(1080/bg.width,1920/bg.height);c.globalAlpha=.7;c.drawImage(bg,(1080-bg.width*k)/2,(1920-bg.height*k)/2,bg.width*k,bg.height*k);c.globalAlpha=1;
+ await bgTana(c);
  c.save();c.shadowColor="rgba(0,0,0,.65)";c.shadowBlur=70;c.shadowOffsetY=24;c.fillStyle="#070707";c.fillRect(0,285,1080,1350);c.restore();
  c.drawImage(src,0,285);
  return cv;
