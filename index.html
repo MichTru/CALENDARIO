@@ -827,12 +827,12 @@ const M=[
  ["2027-05-30T15:00","UDINESE",1,"San Siro","Serie A"]
 ].sort((x,y)=>x[0]<y[0]?-1:1).map(([k,avv,home,stadio,comp],i)=>({id:k.slice(0,10),k:new Date(k),avv,home,stadio,comp,i}));
 
-/* rosa 26/27 dal sito ufficiale: [numero, nome breve, ruolo] */
+/* rosa 26/27 dal sito ufficiale: [numero, nome breve, ruolo, nome completo] */
 const SQUAD=[
- [16,"Maignan","P"],[1,"P. Terracciano","P"],[96,"Torriani","P"],
- [23,"Tomori","D"],[31,"Pavlovic","D"],[5,"De Winter","D"],[34,"Gila","D"],[46,"Gabbia","D"],[33,"Bartesaghi","D"],[2,"Estupiñán","D"],[42,"F. Terracciano","D"],[13,"Diawara","D"],[35,"Vladimirov","D"],
- [14,"Modric","C"],[12,"Rabiot","C"],[30,"Jashari","C"],[8,"Loftus-Cheek","C"],[80,"Musah","C"],[56,"Saelemaekers","C"],[11,"Pulisic","C"],[20,"Hutchinson","C"],[22,"Moreira","C"],[28,"Comotto","C"],[70,"Cissè","C"],
- [9,"Ramos","A"],[21,"Chukwueze","A"],[73,"Camarda","A"]
+ [16,"Maignan","P","Mike Maignan"],[1,"P. Terracciano","P","Pietro Terracciano"],[96,"Torriani","P","Lorenzo Torriani"],
+ [23,"Tomori","D","Fikayo Tomori"],[31,"Pavlovic","D","Strahinja Pavlović"],[5,"De Winter","D","Koni De Winter"],[34,"Gila","D","Mario Gila"],[46,"Gabbia","D","Matteo Gabbia"],[33,"Bartesaghi","D","Davide Bartesaghi"],[2,"Estupiñán","D","Pervis Estupiñán"],[42,"F. Terracciano","D","Filippo Terracciano"],[13,"Diawara","D","Sankhoun Diawara"],[35,"Vladimirov","D","Valeri Ivanov Vladimirov"],
+ [14,"Modric","C","Luka Modrić"],[12,"Rabiot","C","Adrien Rabiot"],[30,"Jashari","C","Ardon Jashari"],[8,"Loftus-Cheek","C","Ruben Loftus-Cheek"],[80,"Musah","C","Yunus Musah"],[56,"Saelemaekers","C","Alexis Saelemaekers"],[11,"Pulisic","C","Christian Pulisic"],[20,"Hutchinson","C","Omari Hutchinson"],[22,"Moreira","C","Diego Moreira"],[28,"Comotto","C","Christian Comotto"],[70,"Cissè","C","Alphadjo Cisse"],
+ [9,"Ramos","A","Gonçalo Ramos"],[21,"Chukwueze","A","Samuel Chukwueze"],[73,"Camarda","A","Francesco Camarda"]
 ];
 const PL=Object.fromEntries(SQUAD.map(([n,name,r])=>[n,{n,name,r}]));
 const RUOLI={P:"Portieri",D:"Difensori",C:"Centrocampisti",A:"Attaccanti"},RUOLO={P:"Portiere",D:"Difensore",C:"Centrocampista",A:"Attaccante"};
@@ -1741,11 +1741,12 @@ const DIC_SPEAKERS=[
  {name:"Gerry Cardinale",aliases:["Cardinale"],role:"Proprietario",photo:"assets/dichiarazioni/cardinale.webp"}
 ];
 const dicSpeaker=name=>DIC_SPEAKERS.find(p=>[p.name,...p.aliases].some(alias=>plain(alias)===plain(name)));
-const dicPl=name=>SQUAD.find(p=>plain(p[1])===plain(name));
+const dicPl=name=>SQUAD.find(([,short,,full])=>plain(short)===plain(name)||plain(full||short)===plain(name));
+const dicName=name=>dicSpeaker(name)?.name||dicPl(name)?.[3]||name;
 const DCTX=["Conferenza pre-partita","Post-partita","Intervista","Social"];
-const dicCaption=()=>`🎙️ ${DIC.chi.toUpperCase()}${DIC.ctx?` | ${DIC.ctx.toUpperCase()}`:""}\n\n“${DIC.txt}”\n\n${TAGS} #dichiarazioni${DIC.chi?" #"+plain(DIC.chi):""} #tanadeldiavolo`;
+const dicCaption=()=>`🎙️ ${dicName(DIC.chi).toUpperCase()}${DIC.ctx?` | ${DIC.ctx.toUpperCase()}`:""}\n\n“${DIC.txt}”\n\n${TAGS} #dichiarazioni${DIC.chi?" #"+plain(DIC.chi):""} #tanadeldiavolo`;
 function dicForm(){
- const who=SQUAD.map(p=>p[1]);
+ const who=SQUAD.map(([,short,,full])=>full||short);
  const photoFields=()=>{
   const speaker=dicSpeaker(DIC.chi),player=dicPl(DIC.chi);
   const src=DIC.img?.src||speaker?.photo||(player&&FOTO[player[0]]);
@@ -2539,7 +2540,7 @@ const G={
   const speaker=dicSpeaker(d.chi),player=dicPl(d.chi),ri=player&&FOTO_IMG[player[0]];
   const ph=d.img||(speaker&&await loadImg(speaker.photo).catch(()=>null))||(ri&&ri.complete&&ri.naturalWidth?ri:null);
   const photo=await loadImg(MILANO_ART);
-  const name=(speaker?.name||d.chi).toUpperCase();
+  const name=dicName(d.chi).toUpperCase();
   const role=speaker?.role.toUpperCase();
   const context=(d.ctx||"Dichiarazioni").toUpperCase();
   const story=H>1350,header=story?190:136,footer=H-(story?168:90);
@@ -2601,19 +2602,21 @@ const G={
    if(ph)coverImg(c,ph,pad+railW,header,inner-railW,railH,.10);
    c.fillStyle="#ed242b";c.fillRect(pad,heroEnd-5,railW,5);
   }
-  const tx=pad+28,tw=railW-56;
-  let nameSize=ph?63:74,nameLines;
-  for(;;nameSize-=2){
-   c.font=`${nameSize}px Anton`;nameLines=wrapLines(c,name,tw);
-   if(nameLines.length<=2||nameSize<=28)break;
+  const signatureShade=c.createLinearGradient(0,heroEnd-175,0,heroEnd);
+  signatureShade.addColorStop(0,"transparent");
+  signatureShade.addColorStop(.64,"rgba(16,16,17,.88)");
+  signatureShade.addColorStop(1,"#101011");
+  c.fillStyle=signatureShade;c.fillRect(pad,heroEnd-175,inner,175);
+  const tx=pad+34,tw=inner-68,baseline=heroEnd-(role?58:32);
+  let nameSize=72;
+  c.font=`${nameSize}px Anton`;
+  while(nameSize>38&&c.measureText(name).width>tw){
+   nameSize-=2;c.font=`${nameSize}px Anton`;
   }
-  const nameH=nameSize*1.06,roleH=role?37:0;
-  let y=header+((heroEnd-header)-nameLines.length*nameH-roleH)/2+nameSize;
-  c.fillStyle="#f5f2ee";
-  nameLines.forEach((line,i)=>c.fillText(line,tx,y+i*nameH,tw));
+  c.fillStyle="#f5f2ee";c.fillText(name,tx,baseline,tw);
   if(role){
    c.font="800 21px Inter";c.fillStyle="#e1be7a";
-   c.fillText(role,tx,y+(nameLines.length-1)*nameH+roleH,tw);
+   c.fillText(role,tx,heroEnd-24,tw);
   }
 
   const quoteTop=ph?heroEnd+46:heroEnd+(footer-heroEnd-quoteH)/2;
