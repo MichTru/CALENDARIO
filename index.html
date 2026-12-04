@@ -1684,7 +1684,7 @@ const liveMatch=()=>{const t=Date.now();return M.find(m=>t>=m.k-15*60000&&t<=+m.
 async function badgeFoot(c,right){
  const offset=c.canvas.height-1350;
  c.fillStyle="rgba(244,241,234,.14)";c.fillRect(75,1205+offset,930,2);
- await tanaEmblem(c,75,1220+offset,104);
+ await drawTanaBadge(c,75,1220+offset,104);
  c.textAlign="left";c.textBaseline="alphabetic";c.fillStyle="#f4f1ea";c.font="40px Anton";c.fillText("TANA DEL",198,1262+offset);c.fillStyle="#d0021b";c.fillText("DIAVOLO",198,1306+offset);
  if(right){c.textAlign="right";c.fillStyle="#8b8781";c.font="700 26px Inter";c.fillText(right,1005,1282+offset)}
 }
@@ -2106,11 +2106,9 @@ function milanoCrop(c,photo,x,y,w,h,alpha,focus=.72){
  c.drawImage(photo,(iw-dw)*.56,sy+(sh-dh)*focus,dw,dh,x,y,w,h);
  c.restore();
 }
-async function tanaEmblem(c,x,y,size){
- const [ring,trident]=await Promise.all([loadImg("assets/ring.png"),loadImg("assets/trident.png")]);
- c.drawImage(ring,x,y,size,size);
- const w=size*.32,h=size*.49;
- c.drawImage(trident,x+(size-w)/2,y+(size-h)/2,w,h);
+async function drawTanaBadge(c,x,y,size){
+ const badge=await loadImg("assets/tana-badge.png");
+ c.drawImage(badge,x,y,size,size);
 }
 async function bgTana(c){
  const W=c.canvas.width,H=c.canvas.height,photo=await loadImg(MILANO_ART);
@@ -2154,7 +2152,7 @@ function hiTitle(c,a,b,x,y,f,align){
 }
 async function frame(c,label){
  await bgTana(c);
- await tanaEmblem(c,74,55,94);
+ await drawTanaBadge(c,74,55,94);
  c.textAlign="left";c.textBaseline="alphabetic";
  c.fillStyle="#f4f1ea";c.font="51px Anton";c.fillText(String(label).toUpperCase(),194,112,810);
  c.font="800 22px Inter";c.fillStyle="#d9ad55";c.fillText("TANA DEL DIAVOLO",196,149,800);
@@ -2424,7 +2422,7 @@ const G={
   await badgeFoot(c,quando(m.k).split(" · ")[0].toUpperCase());
  },
  async notizia(c,o){
-  const W=1080,H=1350,badge=await loadImg("assets/tana-badge.png");
+  const W=1080,H=1350;
   const ri=o.n!=null&&FOTO_IMG[o.n],ph=o.img||(ri&&ri.complete&&ri.naturalWidth?ri:null);
   await bgTana(c);c.textBaseline="alphabetic";
   const cover=(x,y,w,h,fy)=>{if(ph)coverImg(c,ph,x,y,w,h,fy)};
@@ -2434,7 +2432,7 @@ const G={
    if(ph)await duomoBand(c,540);
    let g=c.createLinearGradient(0,700,0,990);g.addColorStop(0,"rgba(7,7,7,0)");g.addColorStop(1,"#070707");c.fillStyle=g;c.fillRect(0,700,W,290);
    g=c.createLinearGradient(0,0,0,200);g.addColorStop(0,"rgba(7,7,7,.55)");g.addColorStop(1,"rgba(7,7,7,0)");c.fillStyle=g;c.fillRect(0,0,W,200);
-   c.drawImage(badge,60,50,120,120);
+   await drawTanaBadge(c,60,50,120);
    const {f,l}=fitHi(c,o.tit,900,330,104,52,1.02,AF);c.font=AF(f);
    const bottom=1190,top=bottom-(l.length-1)*f*1.02;
    if(o.tag){c.font="800 30px Inter";c.fillStyle=RED;c.letterSpacing="4px";c.fillText(o.tag.toUpperCase(),100,top-f-26);c.letterSpacing="0px"}
@@ -2453,12 +2451,12 @@ const G={
    if(o.tag){c.font="800 28px Inter";const tw=c.measureText(o.tag.toUpperCase()).width;c.fillStyle="#f4f1ea";c.fillRect(60,top-66,tw+36,48);c.fillStyle="#070707";c.fillText(o.tag.toUpperCase(),78,top-32)}
    c.font=AF(f);
    l.forEach((ln,i)=>{const y=top+i*lh,w=hiW(c,ln);c.fillStyle=RED;c.fillRect(60,y,w+44,lh-8);hiDraw(c,ln,82,y+f*.98,"#ffffff","#070707")});
-   c.drawImage(badge,W-190,H-190,130,130);
+   await drawTanaBadge(c,W-190,H-190,130);
   }else{
    cover(0,0,W,H,.25);
    if(ph)await duomoBand(c,500);
    let g=c.createLinearGradient(0,H*.42,0,H);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(.45,"rgba(0,0,0,.75)");g.addColorStop(1,"rgba(0,0,0,.97)");c.fillStyle=g;c.fillRect(0,0,W,H);
-   c.save();c.shadowColor="rgba(0,0,0,.5)";c.shadowBlur=24;c.drawImage(badge,W-210,50,160,160);c.restore();
+   c.save();c.shadowColor="rgba(0,0,0,.5)";c.shadowBlur=24;await drawTanaBadge(c,W-210,50,160);c.restore();
    const {f,l}=fitHi(c,o.tit,980,420,124,56,.98,AF);c.font=AF(f);c.textAlign="left";
    const bottom=1290,top=bottom-(l.length-1)*f*.98;
    if(o.tag){c.font="800 30px Inter";const t=o.tag.toUpperCase(),tw=c.measureText(t).width;rr(c,540-tw/2-24,top-f-62,tw+48,50,25);c.fillStyle=RED;c.fill();c.fillStyle="#fff";c.textAlign="center";c.fillText(t,540,top-f-26);c.textAlign="left"}
@@ -2515,7 +2513,7 @@ const G={
  },
  async sondaggio(c,q){
   await bgTana(c);
-  await tanaEmblem(c,70,150,108);
+  await drawTanaBadge(c,70,150,108);
   c.textAlign="left";c.textBaseline="alphabetic";c.fillStyle="#f4f1ea";c.font="52px Anton";c.fillText("TANA DEL",206,197);c.fillStyle="#d0021b";c.fillText("DIAVOLO",206,251);
   c.textAlign="center";let fs=96,lines;
   for(;fs>=56;fs-=4){c.font=`${fs}px Anton`;lines=wrapLines(c,(q.q||"").toUpperCase(),940);if(lines.length<=3)break}
@@ -2556,8 +2554,8 @@ const G={
   const heroEnd=ph?footer-quoteH-112:header+248;
   c.fillStyle="#101011";c.fillRect(0,0,W,H);
   c.textAlign="left";c.textBaseline="alphabetic";
-  await tanaEmblem(c,pad,header-91,60);
-  c.fillStyle="#f5f2ee";c.font="36px Anton";c.fillText("TANA DEL DIAVOLO",pad+76,header-50);
+  await drawTanaBadge(c,pad,header-97,72);
+  c.fillStyle="#f5f2ee";c.font="36px Anton";c.fillText("TANA DEL DIAVOLO",pad+88,header-50);
   c.textAlign="right";c.font="800 24px Inter";c.fillStyle="#f5f2ee";
   c.fillText(context,W-pad,header-50,430);
   c.textAlign="left";
