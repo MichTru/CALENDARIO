@@ -2201,15 +2201,17 @@ function playerCutout(img){
   const flat=i=>base.every((value,channel)=>Math.abs(data[i*4+channel]-value)<=8);
   const samples=corners.flatMap(i=>[i,i+inset*w,i-inset*w,i+inset,i-inset]);
   if(Math.max(...base)<=43&&Math.max(...base)-Math.min(...base)<=9&&samples.every(flat)){
-   const border=new Uint32Array(w*w),seen=new Uint8Array(w*w);
    let count=0;
-   const add=i=>{if(!seen[i]&&flat(i)){seen[i]=1;border[count++]=i}};
-   for(let i=0;i<w;i++){add(i);add(w*(w-1)+i);add(i*w);add(i*w+w-1)}
-   for(let j=0;j<count;j++){
-    const i=border[j],col=i%w;
-    data[i*4+3]=0;
-    if(col>0)add(i-1);if(col<w-1)add(i+1);
-    if(i>=w)add(i-w);if(i<w*(w-1))add(i+w);
+   // Rimuove il fondo solo ai margini di ogni riga. I pixel scuri
+   // tra i due lati della sagoma appartengono al ritratto.
+   for(let y=0;y<w;y++){
+    const start=y*w,end=start+w;
+    let left=start,right=end-1;
+    while(left<end&&flat(left))left++;
+    while(right>=left&&flat(right))right--;
+    for(let i=start;i<left;i++)data[i*4+3]=0;
+    for(let i=right+1;i<end;i++)data[i*4+3]=0;
+    count+=left-start+end-right-1;
    }
    if(count>w*w*.06&&count<w*w*.85){
     x.putImageData(pixels,0,0);
