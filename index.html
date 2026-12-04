@@ -2221,45 +2221,44 @@ function playerCutout(img){
  CUTOUT_CACHE.set(img,result);
  return result;
 }
-function drawCutout(c,{img,bounds},x,y,w,h){
+function drawFittedPortrait(c,photo,cutout,x,y,w,h){
+ const img=cutout?.img||photo;
+ const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+ const bounds=cutout?.bounds||{x:0,y:0,w:iw,h:ih};
  const k=Math.min(w/bounds.w,h/bounds.h);
- const dw=(img.naturalWidth||img.width)*k,dh=(img.naturalHeight||img.height)*k;
- c.drawImage(img,x+(w-bounds.w*k)/2-bounds.x*k,y-bounds.y*k,dw,dh);
- return y+bounds.h*k;
+ const width=bounds.w*k,height=bounds.h*k;
+ const left=x+(w-width)/2,top=y+(h-height)*.34;
+ c.drawImage(img,left-bounds.x*k,top-bounds.y*k,iw*k,ih*k);
+ return {left,top,width,height};
+}
+function blendPortrait(c,photo,cutout,x,y,w,h){
+ const layer=document.createElement("canvas");
+ layer.width=c.canvas.width;layer.height=c.canvas.height;
+ const p=layer.getContext("2d");
+ const {left,top,width,height}=drawFittedPortrait(p,photo,cutout,x,y,w,h);
+ p.globalCompositeOperation="destination-in";
+ if(!cutout){
+  const side=p.createLinearGradient(left,0,left+width,0);
+  side.addColorStop(0,"transparent");side.addColorStop(.055,"#000");
+  side.addColorStop(.945,"#000");side.addColorStop(1,"transparent");
+  p.fillStyle=side;p.fillRect(0,0,layer.width,layer.height);
+  const upper=p.createLinearGradient(0,top,0,top+Math.min(16,height*.04));
+  upper.addColorStop(0,"transparent");upper.addColorStop(1,"#000");
+  p.fillStyle=upper;p.fillRect(0,0,layer.width,layer.height);
+ }
+ const bottom=top+height;
+ const lower=p.createLinearGradient(0,bottom-Math.min(104,height*.15),0,bottom);
+ lower.addColorStop(0,"#000");lower.addColorStop(1,"transparent");
+ p.fillStyle=lower;p.fillRect(0,0,layer.width,layer.height);
+ c.drawImage(layer,0,0);
 }
 async function playerPoster(c,n,img){
  const W=c.canvas.width,H=c.canvas.height,city=await loadImg(MILANO_ART);
  c.fillStyle="#070707";c.fillRect(0,0,W,H);
  milanoCrop(c,city,0,0,W,H,.60,.84);
  if(img?.complete&&img.naturalWidth){
-  const cutout=playerCutout(img);
-  if(cutout){
-   const top=H>1350?145:90;
-   const portrait=document.createElement("canvas");portrait.width=W;portrait.height=H;
-   const p=portrait.getContext("2d");
-   const cutoutEnd=drawCutout(p,cutout,-W*.15,top,W*1.30,H-top-150);
-   p.globalCompositeOperation="destination-in";
-   const edge=p.createLinearGradient(0,cutoutEnd-180,0,cutoutEnd);
-   edge.addColorStop(0,"#000");edge.addColorStop(1,"transparent");
-   p.fillStyle=edge;p.fillRect(0,0,W,H);
-   c.drawImage(portrait,0,0);
-  }else{
-   const layer=document.createElement("canvas");layer.width=W;layer.height=H-345;
-   const x=layer.getContext("2d");
-   coverImg(x,img,0,0,W,layer.height,.15);
-   x.globalCompositeOperation="destination-in";
-   const edge=x.createLinearGradient(0,0,W,0);
-   edge.addColorStop(0,"transparent");edge.addColorStop(.21,"#000");
-   edge.addColorStop(.79,"#000");edge.addColorStop(1,"transparent");
-   x.fillStyle=edge;x.fillRect(0,0,W,layer.height);
-   const upper=x.createLinearGradient(0,0,0,125);
-   upper.addColorStop(0,"transparent");upper.addColorStop(1,"#000");
-   x.fillStyle=upper;x.fillRect(0,0,W,layer.height);
-   const lower=x.createLinearGradient(0,layer.height-200,0,layer.height);
-   lower.addColorStop(0,"#000");lower.addColorStop(1,"transparent");
-   x.fillStyle=lower;x.fillRect(0,0,W,layer.height);
-   c.drawImage(layer,0,65);
-  }
+  const top=H>1350?145:90;
+  blendPortrait(c,img,playerCutout(img),34,top,W-68,H-top-165);
  }else cshirt(c,isGK(n)?"GK":"MILAN",540,(H-280)*.50,680,n);
  const fade=c.createLinearGradient(0,H-700,0,H-180);
  fade.addColorStop(0,"transparent");fade.addColorStop(.42,"rgba(7,7,7,.64)");
@@ -2568,25 +2567,8 @@ const G={
   c.fillStyle="#151313";c.fillRect(pad,header,artworkW,railH);
   milanoCrop(c,photo,pad,header,artworkW,railH,.87,.82);
   if(continuous){
-   const portrait=document.createElement("canvas");
-   portrait.width=inner;portrait.height=railH;
-   const pc=portrait.getContext("2d");
-   const left=railW-92;
-   let bottom=railH;
-   if(cutout){
-    bottom=drawCutout(pc,cutout,left,14,inner-left,railH-14);
-   }else{
-    coverImg(pc,ph,left,0,inner-left,railH,.10);
-    pc.globalCompositeOperation="destination-in";
-    const side=pc.createLinearGradient(left,0,left+240,0);
-    side.addColorStop(0,"transparent");side.addColorStop(1,"#000");
-    pc.fillStyle=side;pc.fillRect(0,0,inner,railH);
-   }
-   pc.globalCompositeOperation="destination-in";
-   const hem=pc.createLinearGradient(0,bottom-138,0,bottom);
-   hem.addColorStop(0,"#000");hem.addColorStop(1,"transparent");
-   pc.fillStyle=hem;pc.fillRect(0,0,inner,railH);
-   c.drawImage(portrait,pad,header);
+   const left=player?152:184;
+   blendPortrait(c,ph,cutout,pad+left,header+22,inner-left-28,railH-56);
 
    const nameShade=c.createLinearGradient(pad,0,pad+railW+140,0);
    nameShade.addColorStop(0,"rgba(9,9,9,.88)");nameShade.addColorStop(.52,"rgba(9,9,9,.68)");nameShade.addColorStop(1,"transparent");
@@ -2599,7 +2581,7 @@ const G={
    ink.addColorStop(0,"rgba(9,9,9,.30)");ink.addColorStop(.37,"rgba(9,9,9,.91)");
    ink.addColorStop(.64,"rgba(9,9,9,.92)");ink.addColorStop(1,"rgba(9,9,9,.23)");
    c.fillStyle=ink;c.fillRect(pad,header,railW,railH);
-   if(ph)coverImg(c,ph,pad+railW,header,inner-railW,railH,.10);
+   if(ph)blendPortrait(c,ph,null,pad+railW+14,header+18,inner-railW-28,railH-42);
    c.fillStyle="#ed242b";c.fillRect(pad,heroEnd-5,railW,5);
   }
   const signatureShade=c.createLinearGradient(0,heroEnd-175,0,heroEnd);
