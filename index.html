@@ -104,6 +104,8 @@ h2.display{font-size:34px}
 .vsrow .x{font-family:Anton,sans-serif;font-size:16px;color:var(--dim)}
 .badge{width:66px;height:66px;margin:0 auto;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5))}
 .badge.sm{width:38px;height:38px;margin:0;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+.club-crest{width:100%;height:100%;display:block;object-fit:contain}
+.club-crest.light{background:#f4f1ea;border-radius:16%;padding:8%;box-sizing:border-box}
 .badge svg,.tok svg,.ktok svg{width:100%;height:100%;display:block;overflow:visible}
 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:16px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:7px 12px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid var(--edge);white-space:nowrap}
@@ -409,7 +411,7 @@ body.menu-on{overflow:hidden}
 .clsl{display:flex;flex-direction:column;gap:5px}
 .clsr{display:grid;grid-template-columns:22px 28px 1fr 30px 34px 50px 34px;gap:8px;align-items:center;padding:5px 6px;border-radius:12px;background:var(--glass2)}
 .clsr.me{background:rgba(208,2,27,.35)}.clsr i{font-style:normal;font-family:Anton,sans-serif;color:var(--muted);text-align:right}.clsr b{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.clsr .kt svg{width:28px;height:28px;display:block}.clsr .ic{width:34px;height:34px;font-size:18px;font-weight:800}.clsr .ic.sw{width:30px;height:30px;font-size:15px;color:var(--gold);border-color:rgba(217,173,85,.4)}.clsr .fin{padding:8px 4px;text-align:center;margin:0}
+.clsr .kt svg,.clsr .kt .club-crest{width:28px;height:28px;display:block}.clsr .kt .club-crest.light{padding:3px}.clsr .ic{width:34px;height:34px;font-size:18px;font-weight:800}.clsr .ic.sw{width:30px;height:30px;font-size:15px;color:var(--gold);border-color:rgba(217,173,85,.4)}.clsr .fin{padding:8px 4px;text-align:center;margin:0}
 .stsh,.stsr{display:grid;grid-template-columns:76px 1fr 76px;gap:10px;align-items:center}.stsh{font-family:Anton,sans-serif;text-transform:uppercase;font-size:15px;margin:14px 0 6px}.stsh span:last-child{text-align:right}
 .stsr{margin-bottom:6px}.stsr b{text-align:center;font-size:13px;font-weight:800;color:var(--muted)}.stsr .fin{text-align:center;margin:0;padding:10px 6px}
 .psh{display:flex;align-items:center;gap:14px;margin-bottom:14px}.psh h3{margin:0}.psh small{color:var(--muted);font-weight:700}.psk .ktok,.psk>span{width:64px;height:64px}
@@ -871,7 +873,16 @@ function shirtSVG(t,label){
  const light=/^#f/i.test(a)&&pt!=="s";
  return `<svg viewBox="0 0 100 100"><defs><clipPath id="${id}"><path d="${SHIRT}"/></clipPath></defs><g clip-path="url(#${id})">${f}<path d="M40 5 Q50 13 60 5" fill="none" stroke="${pt==="s"?a:b}" stroke-width="6"/></g><path d="${SHIRT}" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2"/>${txt?`<text x="50" y="${txt.length>2?66:70}" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="${txt.length>2?25:34}" fill="${light?"#111":"#fff"}" stroke="${light?"rgba(255,255,255,.6)":"rgba(0,0,0,.55)"}" stroke-width="3" paint-order="stroke">${txt}</text>`:""}</svg>`;
 }
-const badge=(t,sm)=>`<div class="badge${sm?" sm":""}">${shirtSVG(t)}</div>`;
+const CLUB_CRESTS=new Set([
+ "ATALANTA","BOLOGNA","CAGLIARI","COMO","FIORENTINA","FROSINONE","GENOA","INTER","JUVENTUS","LAZIO",
+ "LECCE","MILAN","MONZA","NAPOLI","PARMA","ROMA","SASSUOLO","TORINO","UDINESE","VENEZIA"
+]);
+const clubCrestSrc=team=>CLUB_CRESTS.has(team)?`assets/squadre/${team.toLowerCase()}.webp`:"";
+function clubMark(team,fallbackLabel){
+ const src=clubCrestSrc(team);
+ return src?`<img class="club-crest${team==="JUVENTUS"?" light":""}" src="${src}" alt="" decoding="async">`:shirtSVG(team,fallbackLabel);
+}
+const badge=(t,sm)=>`<div class="badge${sm?" sm":""}">${clubMark(t)}</div>`;
 const plain=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const casa=m=>m.home===1?"MILAN":m.avv, ospite=m=>m.home===1?m.avv:"MILAN";
 const titolo=m=>`${nm(casa(m))} - ${nm(ospite(m))}`;
@@ -1533,7 +1544,7 @@ function clsForm(){
   $("sheetBody").innerHTML=`<h3>Classifica Serie A</h3>
   <div class="flab">Dopo la giornata</div><input class="fin" id="cG" inputmode="numeric" value="${C.g||""}">
   <div class="flab">Punti</div>
-  <div class="clsl">${C.r.map(([t,p],i)=>`<div class="clsr${t==="MILAN"?" me":""}"><i>${i+1}</i><span class="kt">${shirtSVG(t,"")}</span><b>${nm(t)}</b>${i&&C.r[i-1][1]===p?`<button class="ic sw" data-csw="${i}" aria-label="Scambia">⇅</button>`:`<span></span>`}<button class="ic" data-cmi="${i}" aria-label="Meno">−</button><input class="fin" inputmode="numeric" data-cp="${i}" value="${p}"><button class="ic" data-cpl="${i}" aria-label="Più">+</button></div>`).join("")}</div>
+  <div class="clsl">${C.r.map(([t,p],i)=>`<div class="clsr${t==="MILAN"?" me":""}"><i>${i+1}</i><span class="kt">${clubMark(t,"")}</span><b>${nm(t)}</b>${i&&C.r[i-1][1]===p?`<button class="ic sw" data-csw="${i}" aria-label="Scambia">⇅</button>`:`<span></span>`}<button class="ic" data-cmi="${i}" aria-label="Meno">−</button><input class="fin" inputmode="numeric" data-cp="${i}" value="${p}"><button class="ic" data-cpl="${i}" aria-label="Più">+</button></div>`).join("")}</div>
   <div class="row2"><button class="btn" id="cSave">Salva</button><button class="btn white" id="cGfx">Grafica</button></div>`;
  };
  const keep=()=>{const g=$("cG");if(g)C.g=+g.value.replace(/\D/g,"")||C.g;document.querySelectorAll("[data-cp]").forEach(x=>{C.r[+x.dataset.cp][1]=+x.value.replace(/\D/g,"")||0})};
@@ -2096,13 +2107,10 @@ function cshirt(c,team,x,y,size,label){
   c.lineWidth=4;c.strokeStyle=light?"rgba(255,255,255,.6)":"rgba(0,0,0,.55)";c.strokeText(txt,50,txt.length>2?66:70);c.fillStyle=light?"#111":"#fff";c.fillText(txt,50,txt.length>2?66:70)}
  c.restore();
 }
-const CLUB_CRESTS=new Set([
- "ATALANTA","BOLOGNA","CAGLIARI","COMO","FIORENTINA","FROSINONE","GENOA","INTER","JUVENTUS","LAZIO",
- "LECCE","MILAN","MONZA","NAPOLI","PARMA","ROMA","SASSUOLO","TORINO","UDINESE","VENEZIA"
-]);
-const loadClubCrest=team=>CLUB_CRESTS.has(team)
- ?loadImg(`assets/squadre/${team.toLowerCase()}.webp`).catch(()=>null)
- :Promise.resolve(null);
+function loadClubCrest(team){
+ const src=clubCrestSrc(team);
+ return src?loadImg(src).catch(()=>null):Promise.resolve(null);
+}
 function drawClub(c,team,logo,x,y,size,fallbackLabel){
  if(!logo){cshirt(c,team,x,y,size,fallbackLabel);return}
  const iw=logo.naturalWidth||logo.width,ih=logo.naturalHeight||logo.height;
