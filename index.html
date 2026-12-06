@@ -2096,6 +2096,31 @@ function cshirt(c,team,x,y,size,label){
   c.lineWidth=4;c.strokeStyle=light?"rgba(255,255,255,.6)":"rgba(0,0,0,.55)";c.strokeText(txt,50,txt.length>2?66:70);c.fillStyle=light?"#111":"#fff";c.fillText(txt,50,txt.length>2?66:70)}
  c.restore();
 }
+const CLUB_CRESTS=new Set([
+ "ATALANTA","BOLOGNA","CAGLIARI","COMO","FIORENTINA","FROSINONE","GENOA","INTER","JUVENTUS","LAZIO",
+ "LECCE","MILAN","MONZA","NAPOLI","PARMA","ROMA","SASSUOLO","TORINO","UDINESE","VENEZIA"
+]);
+const loadClubCrest=team=>CLUB_CRESTS.has(team)
+ ?loadImg(`assets/squadre/${team.toLowerCase()}.webp`).catch(()=>null)
+ :Promise.resolve(null);
+function drawClub(c,team,logo,x,y,size,fallbackLabel){
+ if(!logo){cshirt(c,team,x,y,size,fallbackLabel);return}
+ const iw=logo.naturalWidth||logo.width,ih=logo.naturalHeight||logo.height;
+ const k=size/Math.max(iw,ih)*(team==="JUVENTUS"?.78:1);
+ const w=iw*k,h=ih*k;
+ if(team==="JUVENTUS"){
+  const tile=size*.93;
+  rr(c,x-tile/2,y-tile/2,tile,tile,tile*.16);
+  c.fillStyle="#f4f1ea";c.fill();
+ }
+ c.drawImage(logo,x-w/2,y-h/2,w,h);
+}
+async function drawMatchClubs(c,m,homeX,awayX,y,size){
+ const home=casa(m),away=ospite(m);
+ const [homeLogo,awayLogo]=await Promise.all([loadClubCrest(home),loadClubCrest(away)]);
+ drawClub(c,home,homeLogo,homeX,y,size);
+ drawClub(c,away,awayLogo,awayX,y,size);
+}
 const MILANO_ART="assets/milano.jpg";
 function milanoCrop(c,photo,x,y,w,h,alpha,focus=.72){
  const iw=photo.naturalWidth||photo.width,ih=photo.naturalHeight||photo.height;
@@ -2281,7 +2306,7 @@ const G={
   await frame(c,m.comp);
   hiTitle(c,"MATCH","DAY",540,420,170,"center");
   c.textAlign="center";c.fillStyle="#d9ad55";c.font="800 36px Inter";c.fillText(quando(m.k).toUpperCase(),540,505);
-  cshirt(c,casa(m),290,730,210);cshirt(c,ospite(m),790,730,210);
+  await drawMatchClubs(c,m,290,790,730,242);
   c.beginPath();c.arc(540,730,62,0,7);c.fillStyle="#e10600";c.shadowColor="rgba(225,6,0,.6)";c.shadowBlur=40;c.fill();c.shadowBlur=0;
   c.fillStyle="#fff";c.font="62px Anton";c.textBaseline="middle";c.fillText("VS",540,734);c.textBaseline="alphabetic";
   const nf=t=>{let f=92;c.font=`${f}px Anton`;while(f>50&&c.measureText(t).width>440){f-=4;c.font=`${f}px Anton`}};
@@ -2467,11 +2492,12 @@ const G={
   await frame(c,"SERIE A");
   hiTitle(c,"CLASSIFICA","SERIE A",76,338,84);
   const top=372,RH=(1222-top)/C.r.length;
+  const crests=await Promise.all(C.r.map(([team])=>loadClubCrest(team)));
   C.r.forEach(([t,p],i)=>{
    const y=top+i*RH,me=t==="MILAN",yc=y+RH/2;
    rr(c,60,y+2,960,RH-4,12);c.fillStyle=me?"rgba(208,2,27,.9)":i%2?"rgba(255,255,255,.035)":"rgba(255,255,255,.07)";c.fill();
    c.textBaseline="middle";c.textAlign="right";c.fillStyle=me?"#fff":i<4?"#d9ad55":"#8b8781";c.font=`${RH*.62}px Anton`;c.fillText(String(i+1),128,yc+2);
-   cshirt(c,t,172,yc,RH*.82,"");
+   drawClub(c,t,crests[i],172,yc,RH*.82,"");
    c.textAlign="left";c.fillStyle="#f4f1ea";c.font=`${RH*.62}px Anton`;c.fillText(nm(t).toUpperCase(),212,yc+2);
    c.textAlign="right";c.fillStyle=me?"#fff":"#f4f1ea";c.font=`${RH*.66}px Anton`;c.fillText(String(p),995,yc+2);
   });
@@ -2483,7 +2509,7 @@ const G={
   if(!rows.length)throw new Error("Inserisci almeno una statistica");
   await frame(c,"STATISTICHE");
   const r=res(m);
-  cshirt(c,casa(m),190,345,118);cshirt(c,ospite(m),890,345,118);
+  await drawMatchClubs(c,m,190,890,345,136);
   c.textAlign="center";c.textBaseline="alphabetic";c.font="46px Anton";
   c.fillStyle=casa(m)==="MILAN"?"#d0021b":"#f4f1ea";c.fillText(nm(casa(m)).toUpperCase(),190,460);
   c.fillStyle=ospite(m)==="MILAN"?"#d0021b":"#f4f1ea";c.fillText(nm(ospite(m)).toUpperCase(),890,460);
@@ -2628,7 +2654,7 @@ const G={
 };
 async function drawScore(c,m,label,sc,only){
  await frame(c,label);
- cshirt(c,casa(m),290,440,150);cshirt(c,ospite(m),790,440,150);
+ await drawMatchClubs(c,m,290,790,440,184);
  c.textAlign="center";c.textBaseline="alphabetic";c.font="56px Anton";c.fillStyle=casa(m)==="MILAN"?"#d0021b":"#f4f1ea";c.fillText(nm(casa(m)).toUpperCase(),290,600);
  c.fillStyle=ospite(m)==="MILAN"?"#d0021b":"#f4f1ea";c.fillText(nm(ospite(m)).toUpperCase(),790,600);
  let maxL=0;
