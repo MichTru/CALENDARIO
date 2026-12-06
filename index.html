@@ -875,12 +875,14 @@ function shirtSVG(t,label){
 }
 const CLUB_CRESTS=new Set([
  "ATALANTA","BOLOGNA","CAGLIARI","COMO","FIORENTINA","FROSINONE","GENOA","INTER","JUVENTUS","LAZIO",
- "LECCE","MILAN","MONZA","NAPOLI","PARMA","ROMA","SASSUOLO","TORINO","UDINESE","VENEZIA"
+ "LECCE","MILAN","MONZA","NAPOLI","PARMA","ROMA","SASSUOLO","TORINO","UDINESE","VENEZIA",
+ "SUNDERLAND","LEVSKI","ARARAT"
 ]);
+const LIGHT_CRESTS=new Set(["JUVENTUS","ARARAT"]);
 const clubCrestSrc=team=>CLUB_CRESTS.has(team)?`assets/squadre/${team.toLowerCase()}.webp`:"";
 function clubMark(team,fallbackLabel){
  const src=clubCrestSrc(team);
- return src?`<img class="club-crest${team==="JUVENTUS"?" light":""}" src="${src}" alt="" decoding="async">`:shirtSVG(team,fallbackLabel);
+ return src?`<img class="club-crest${LIGHT_CRESTS.has(team)?" light":""}" src="${src}" alt="" decoding="async">`:shirtSVG(team,fallbackLabel);
 }
 const badge=(t,sm)=>`<div class="badge${sm?" sm":""}">${clubMark(t)}</div>`;
 const plain=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -2114,9 +2116,10 @@ function loadClubCrest(team){
 function drawClub(c,team,logo,x,y,size,fallbackLabel){
  if(!logo){cshirt(c,team,x,y,size,fallbackLabel);return}
  const iw=logo.naturalWidth||logo.width,ih=logo.naturalHeight||logo.height;
- const k=size/Math.max(iw,ih)*(team==="JUVENTUS"?.78:1);
+ const light=LIGHT_CRESTS.has(team);
+ const k=size/Math.max(iw,ih)*(light?.78:1);
  const w=iw*k,h=ih*k;
- if(team==="JUVENTUS"){
+ if(light){
   const tile=size*.93;
   rr(c,x-tile/2,y-tile/2,tile,tile,tile*.16);
   c.fillStyle="#f4f1ea";c.fill();
