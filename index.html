@@ -953,7 +953,15 @@ async function initSync(){
 }
 
 /* ================= RISULTATI ================= */
-function res(m){const v=store.get(m.id+":res");if(!v)return null;const [h,a]=v.split("-").map(Number);const mg=casa(m)==="MILAN"?h:a,og=casa(m)==="MILAN"?a:h;return {h,a,mg,og,e:mg>og?"V":mg<og?"P":"N"}}
+// Risultati conclusi verificati al 7 dicembre 2026, in ordine casa–trasferta.
+const FINAL_RESULTS={
+ "2026-08-23":"1-2","2026-08-28":"2-0","2026-09-06":"1-1","2026-09-12":"2-2",
+ "2026-09-16":"0-2","2026-09-20":"3-0","2026-10-11":"1-1","2026-10-15":"0-4",
+ "2026-10-18":"3-2","2026-10-22":"3-0","2026-10-25":"0-2","2026-10-28":"2-4",
+ "2026-10-31":"3-1","2026-11-05":"0-2","2026-11-08":"1-2","2026-11-22":"5-1",
+ "2026-11-26":"2-4","2026-11-30":"0-1","2026-12-06":"1-0"
+};
+function res(m){const v=store.get(m.id+":res")||FINAL_RESULTS[m.id];if(!v)return null;const [h,a]=v.split("-").map(Number);const mg=casa(m)==="MILAN"?h:a,og=casa(m)==="MILAN"?a:h;return {h,a,mg,og,e:mg>og?"V":mg<og?"P":"N"}}
 const resLine=m=>{const r=res(m);return r?`${nm(casa(m))} ${r.h}-${r.a} ${nm(ospite(m))}`:""};
 function scoreHTML(m){return scoreBox(m)+golsHTML(m)}
 function scoreBox(m){const r=res(m);return `<div class="score" data-m="${m.i}">
@@ -1346,7 +1354,8 @@ function showGate(msg){
 }
 
 /* ================= MARCATORI ================= */
-const golsOf=m=>store.json(m.id+":gol",[]).filter(g=>g&&(g.t==="m"||g.t==="o"));
+const GOAL_SEED={"2026-12-06":[{t:"m",n:30,min:"83"}]};
+const golsOf=m=>store.json(m.id+":gol",GOAL_SEED[m.id]||[]).filter(g=>g&&(g.t==="m"||g.t==="o"));
 const minN=s=>{const [a,b]=String(s||"0").split("+");return (+a||0)+(+b||0)/100};
 const golWho=g=>g.t==="m"?(g.og?(g.p||"?"):(PL[g.n]?PL[g.n].name:"?")):(g.og?(PL[g.n]?PL[g.n].name:(g.p||"?")):(g.p||"?"));
 const golTag=g=>(g.pen?" (rig.)":"")+(g.og?" (aut.)":"");
@@ -1366,10 +1375,10 @@ function golsHTML(m){
  return `<div class="gols">${list.map(([g,i])=>`<button class="gchip ${g.t}" data-g="${i}" data-m="${m.i}"><b>${esc(g.min||"?")}'</b>${esc(golWho(g))}${g.pen?" ·R":""}${g.og?" ·AG":""}${g.t==="m"&&g.a&&PL[g.a]?`<i>${esc(PL[g.a].name)}</i>`:""}</button>`).join("")}<button class="gchip add" data-m="${m.i}">+ Gol</button></div>`;
 }
 function saveGols(m,list){
- store.set(m.id+":gol",list.length?list:null);
+ store.set(m.id+":gol",list.length||GOAL_SEED[m.id]?list:null);
  if(store.get(m.id+":gol")===null&&list.length)return;
  const mg=list.filter(g=>g.t==="m").length,og=list.filter(g=>g.t==="o").length;
- if(list.length||store.get(m.id+":res"))store.set(m.id+":res",casa(m)==="MILAN"?`${mg}-${og}`:`${og}-${mg}`);
+ if(!FINAL_RESULTS[m.id]&&(list.length||store.get(m.id+":res")))store.set(m.id+":res",casa(m)==="MILAN"?`${mg}-${og}`:`${og}-${mg}`);
  rerender();renderStats();renderScorers();
 }
 function golForm(m,idx){
@@ -1537,8 +1546,13 @@ function gioForm(pre){
 }
 
 /* ================= CLASSIFICA SERIE A ================= */
-const CLS_SEED={g:11,r:[["LAZIO",29],["INTER",28],["ROMA",27],["MILAN",24],["COMO",23],["FROSINONE",20],["JUVENTUS",18],["BOLOGNA",17],["CAGLIARI",16],["NAPOLI",15],["TORINO",14],["ATALANTA",14],["GENOA",13],["LECCE",10],["FIORENTINA",9],["PARMA",8],["SASSUOLO",8],["MONZA",7],["VENEZIA",6],["UDINESE",5]]};
-const clsOf=()=>{const x=store.json("global:cls",null);return JSON.parse(JSON.stringify(x&&Array.isArray(x.r)&&x.r.length?x:CLS_SEED))};
+// 14ª giornata in corso: 8 partite concluse al 7 dicembre 2026.
+const CLS_SEED={g:14,r:[
+ ["LAZIO",36],["ROMA",33],["INTER",33],["MILAN",33],["COMO",29],["FROSINONE",24],["JUVENTUS",24],
+ ["BOLOGNA",22],["NAPOLI",19],["ATALANTA",19],["GENOA",17],["CAGLIARI",16],["TORINO",15],
+ ["MONZA",13],["LECCE",13],["FIORENTINA",9],["SASSUOLO",9],["UDINESE",9],["PARMA",8],["VENEZIA",7]
+]};
+const clsOf=()=>{const x=store.json("global:cls",null);return JSON.parse(JSON.stringify(x?.g>=CLS_SEED.g&&Array.isArray(x.r)&&x.r.length?x:CLS_SEED))};
 const clsSort=C=>{C.r=C.r.map((x,i)=>[x,i]).sort((a,b)=>b[0][1]-a[0][1]||a[1]-b[1]).map(x=>x[0]);return C};
 function clsForm(){
  const C=clsOf();
@@ -1563,7 +1577,10 @@ function clsForm(){
 
 /* ================= STATISTICHE PARTITA ================= */
 const STS_ROWS=[["pos","Possesso palla","%"],["tiri","Tiri"],["porta","Tiri in porta"],["xg","xG"],["cor","Calci d'angolo"],["fal","Falli"],["amm","Ammonizioni"],["par","Parate"]];
-const stsOf=m=>store.json(m.id+":sts",{});
+const STS_SEED={
+ "2026-12-06":{pos:[65,35],tiri:[19,4],porta:[4,0],xg:[1.26,.61],cor:[11,0],fal:[9,11],amm:[0,2],par:[0,2]}
+};
+const stsOf=m=>store.json(m.id+":sts",structuredClone(STS_SEED[m.id]||{}));
 const stsNum=v=>{const x=parseFloat(String(v==null?"":v).replace(",","."));return isNaN(x)?null:x};
 function stsForm(m0){
  let m=m0||stM,S=stsOf(m);
@@ -1576,7 +1593,7 @@ function stsForm(m0){
  };
  const keep=()=>{const o={};document.querySelectorAll("[data-sk]").forEach(x=>{const k=x.dataset.sk,v=x.value.trim().replace(",",".");if(!o[k])o[k]=["",""];o[k][+x.dataset.sx]=v});
   Object.keys(o).forEach(k=>{if(o[k][0]===""&&o[k][1]==="")delete o[k]});S=o};
- const save=()=>{keep();store.set(m.id+":sts",Object.keys(S).length?S:null)};
+ const save=()=>{keep();store.set(m.id+":sts",Object.keys(S).length||STS_SEED[m.id]?S:null)};
  draw();openSheet();
  $("sheetBody").onchange=e=>{
   if(e.target.id==="sM"){save();m=M[+e.target.value];S=stsOf(m);draw();return}
@@ -2513,7 +2530,7 @@ const G={
    c.textAlign="right";c.fillStyle=me?"#fff":"#f4f1ea";c.font=`${RH*.66}px Anton`;c.fillText(String(p),995,yc+2);
   });
   c.textBaseline="alphabetic";c.textAlign="center";c.fillStyle="#8b8781";c.font="700 28px Inter";
-  c.fillText((C.g?`DOPO LA ${C.g}ª GIORNATA · `:"")+"STAGIONE 26/27",540,1286);
+  c.fillText((C.g?`${C.g}ª GIORNATA · `:"")+"STAGIONE 26/27",540,1286);
  },
  async statistiche(c,m){
   const S=stsOf(m),rows=STS_ROWS.filter(([k])=>S[k]&&(stsNum(S[k][0])!=null||stsNum(S[k][1])!=null));
