@@ -953,13 +953,13 @@ async function initSync(){
 }
 
 /* ================= RISULTATI ================= */
-// Risultati conclusi verificati al 7 dicembre 2026, in ordine casa–trasferta.
+// Risultati conclusi verificati al 14 dicembre 2026, in ordine casa–trasferta.
 const FINAL_RESULTS={
  "2026-08-23":"1-2","2026-08-28":"2-0","2026-09-06":"1-1","2026-09-12":"2-2",
  "2026-09-16":"0-2","2026-09-20":"3-0","2026-10-11":"1-1","2026-10-15":"0-4",
  "2026-10-18":"3-2","2026-10-22":"3-0","2026-10-25":"0-2","2026-10-28":"2-4",
  "2026-10-31":"3-1","2026-11-05":"0-2","2026-11-08":"1-2","2026-11-22":"5-1",
- "2026-11-26":"2-4","2026-11-30":"0-1","2026-12-06":"1-0"
+ "2026-11-26":"2-4","2026-11-30":"0-1","2026-12-06":"1-0","2026-12-10":"3-0","2026-12-13":"1-1"
 };
 function res(m){const v=store.get(m.id+":res")||FINAL_RESULTS[m.id];if(!v)return null;const [h,a]=v.split("-").map(Number);const mg=casa(m)==="MILAN"?h:a,og=casa(m)==="MILAN"?a:h;return {h,a,mg,og,e:mg>og?"V":mg<og?"P":"N"}}
 const resLine=m=>{const r=res(m);return r?`${nm(casa(m))} ${r.h}-${r.a} ${nm(ospite(m))}`:""};
@@ -1354,7 +1354,7 @@ function showGate(msg){
 }
 
 /* ================= MARCATORI ================= */
-const GOAL_SEED={"2026-12-06":[{t:"m",n:30,min:"83"}]};
+const GOAL_SEED={"2026-12-06":[{t:"m",n:30,min:"83"}],"2026-12-10":[{t:"m",n:9,min:"12",a:30},{t:"m",n:30,min:"34"},{t:"m",n:73,min:"38",a:20}],"2026-12-13":[{t:"m",n:11,min:"46"},{t:"o",p:"McTominay",min:"52"}]};
 const golsOf=m=>store.json(m.id+":gol",GOAL_SEED[m.id]||[]).filter(g=>g&&(g.t==="m"||g.t==="o"));
 const minN=s=>{const [a,b]=String(s||"0").split("+");return (+a||0)+(+b||0)/100};
 const golWho=g=>g.t==="m"?(g.og?(g.p||"?"):(PL[g.n]?PL[g.n].name:"?")):(g.og?(PL[g.n]?PL[g.n].name:(g.p||"?")):(g.p||"?"));
@@ -1546,13 +1546,13 @@ function gioForm(pre){
 }
 
 /* ================= CLASSIFICA SERIE A ================= */
-// 14ª giornata in corso: 8 partite concluse al 7 dicembre 2026.
-const CLS_SEED={g:14,r:[
- ["LAZIO",36],["ROMA",33],["INTER",33],["MILAN",33],["COMO",29],["FROSINONE",24],["JUVENTUS",24],
- ["BOLOGNA",22],["NAPOLI",19],["ATALANTA",19],["GENOA",17],["CAGLIARI",16],["TORINO",15],
- ["MONZA",13],["LECCE",13],["FIORENTINA",9],["SASSUOLO",9],["UDINESE",9],["PARMA",8],["VENEZIA",7]
+// 15ª giornata: classifica al 14 dicembre 2026, prima dei posticipi Atalanta–Genoa e Juventus–Monza.
+const CLS_SEED={g:15,v:2026121414,r:[
+ ["LAZIO",39],["INTER",34],["MILAN",34],["ROMA",33],["COMO",32],["FROSINONE",27],["JUVENTUS",24],
+ ["BOLOGNA",22],["NAPOLI",20],["ATALANTA",19],["GENOA",17],["CAGLIARI",17],["TORINO",16],
+ ["MONZA",13],["LECCE",13],["FIORENTINA",12],["SASSUOLO",12],["PARMA",11],["VENEZIA",11],["UDINESE",9]
 ]};
-const clsOf=()=>{const x=store.json("global:cls",null);return JSON.parse(JSON.stringify(x?.g>=CLS_SEED.g&&Array.isArray(x.r)&&x.r.length?x:CLS_SEED))};
+const clsOf=()=>{const x=store.json("global:cls",null);return JSON.parse(JSON.stringify(x&&(x.g>CLS_SEED.g||(x.g===CLS_SEED.g&&(x.v||0)>=CLS_SEED.v))&&Array.isArray(x.r)&&x.r.length?x:CLS_SEED))};
 const clsSort=C=>{C.r=C.r.map((x,i)=>[x,i]).sort((a,b)=>b[0][1]-a[0][1]||a[1]-b[1]).map(x=>x[0]);return C};
 function clsForm(){
  const C=clsOf();
