@@ -1565,9 +1565,9 @@ function gioForm(pre){
 
 /* ================= CLASSIFICA SERIE A ================= */
 // 16ª giornata conclusa: classifica al 20 dicembre 2026, dopo Atalanta–Napoli 2-2.
-const CLS_SEED={g:16,v:2026122023,r:[
+const CLS_SEED={g:16,v:2026122109,r:[
  ["LAZIO",42],["INTER",37],["MILAN",35],["ROMA",33],["COMO",33],["JUVENTUS",27],["FROSINONE",27],
- ["BOLOGNA",25],["ATALANTA",23],["NAPOLI",21],["TORINO",19],["MONZA",19],["GENOA",17],["CAGLIARI",17],
+ ["BOLOGNA",25],["ATALANTA",23],["NAPOLI",21],["TORINO",19],["MONZA",19],["CAGLIARI",17],["GENOA",17],
  ["SASSUOLO",15],["LECCE",13],["FIORENTINA",12],["UDINESE",12],["VENEZIA",11],["PARMA",11]
 ]};
 const clsOf=()=>{const x=store.json("global:cls",null);return JSON.parse(JSON.stringify(x&&(x.g>CLS_SEED.g||(x.g===CLS_SEED.g&&(x.v||0)>=CLS_SEED.v))&&Array.isArray(x.r)&&x.r.length?x:CLS_SEED))};
